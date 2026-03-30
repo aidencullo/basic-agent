@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Basic Agent</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0a0a0a;
+      color: #e0e0e0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 16px 24px;
+      border-bottom: 1px solid #222;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header .dot { width: 10px; height: 10px; background: #22c55e; border-radius: 50%; }
+    header h1 { font-size: 16px; font-weight: 600; }
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .msg {
+      max-width: 70%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      line-height: 1.5;
+      font-size: 14px;
+      white-space: pre-wrap;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #2563eb;
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.agent {
+      align-self: flex-start;
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-bottom-left-radius: 4px;
+    }
+    .msg.agent .label {
+      font-size: 11px;
+      color: #888;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    #input-area {
+      padding: 16px 24px;
+      border-top: 1px solid #222;
+      display: flex;
+      gap: 10px;
+    }
+    #input {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid #333;
+      background: #111;
+      color: #e0e0e0;
+      font-size: 14px;
+      outline: none;
+      font-family: inherit;
+    }
+    #input:focus { border-color: #2563eb; }
+    #send {
+      padding: 12px 20px;
+      border-radius: 10px;
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    #send:hover { background: #1d4ed8; }
+    .typing { opacity: 0.5; font-style: italic; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="dot"></div>
+    <h1>Agent</h1>
+  </header>
+  <div id="chat"></div>
+  <div id="input-area">
+    <input id="input" type="text" placeholder="Ask the agent anything..." autofocus />
+    <button id="send">Send</button>
+  </div>
+
+  <script>
+    const chat = document.getElementById('chat');
+    const input = document.getElementById('input');
+    const sendBtn = document.getElementById('send');
+
+    const tools = {
+      time: () => new Date().toLocaleTimeString(),
+      date: () => new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
+      math: expr => {
+        try { return 'Result: ' + Function('"use strict"; return (' + expr.replace(/[^0-9+\-*/.()% ]/g, '') + ')')(); }
+        catch { return "I couldn't compute that."; }
+      },
+      flip: () => Math.random() < 0.5 ? 'Heads' : 'Tails',
+      roll: (sides = '6') => 'Rolled: ' + (Math.floor(Math.random() * parseInt(sides)) + 1),
+      uuid: () => crypto.randomUUID(),
+      joke: () => {
+        const jokes = [
+          "Why do programmers prefer dark mode? Because light attracts bugs.",
+          "There are 10 types of people: those who understand binary and those who don't.",
+          "A SQL query walks into a bar, sees two tables, and asks: 'Can I join you?'",
+          "Why was the JavaScript developer sad? Because he didn't Node how to Express himself.",
+        ];
+        return jokes[Math.floor(Math.random() * jokes.length)];
+      }
+    };
+
+    function agentResponse(text) {
+      const lower = text.toLowerCase().trim();
+
+      if (/^(hi|hello|hey|sup|yo)\b/.test(lower))
+        return "Hey! I'm a basic agent. I can tell the time, do math, flip coins, roll dice, generate UUIDs, or tell jokes. What do you need?";
+
+      if (/\btime\b/.test(lower))
+        return `The current time is ${tools.time()}.`;
+
+      if (/\bdate\b|what day/.test(lower))
+        return `Today is ${tools.date()}.`;
+
+      if (/\bjoke\b/.test(lower))
+        return tools.joke();
+
+      if (/\bflip\b.*coin|coin\b.*flip/.test(lower))
+        return `${tools.flip()}!`;
+
+      if (/\broll\b.*d(\d+)/.test(lower))
+        return tools.roll(lower.match(/d(\d+)/)[1]);
+      if (/\broll\b|dice/.test(lower))
+        return tools.roll();
+
+      if (/\buuid\b/.test(lower))
+        return tools.uuid();
+
+      if (/\bhelp\b/.test(lower))
+        return "Here's what I can do:\n- Tell the time or date\n- Math (e.g. \"what is 42 * 17\")\n- Flip a coin\n- Roll dice (e.g. \"roll d20\")\n- Generate a UUID\n- Tell a joke";
+
+      const mathMatch = lower.match(/(?:what(?:'s| is)|calc(?:ulate)?|compute|solve)?\s*([\d+\-*/.()% ]+\d)/);
+      if (mathMatch) return tools.math(mathMatch[1]);
+
+      return "I'm not sure how to help with that. Type **help** to see what I can do.";
+    }
+
+    function addMessage(text, sender) {
+      const div = document.createElement('div');
+      div.className = `msg ${sender}`;
+      if (sender === 'agent') {
+        div.innerHTML = `<div class="label">Agent</div>${text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')}`;
+      } else {
+        div.textContent = text;
+      }
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    async function handleSend() {
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      addMessage(text, 'user');
+
+      const typing = document.createElement('div');
+      typing.className = 'msg agent typing';
+      typing.textContent = 'Thinking...';
+      chat.appendChild(typing);
+
+      await new Promise(r => setTimeout(r, 300 + Math.random() * 500));
+      typing.remove();
+
+      addMessage(agentResponse(text), 'agent');
+    }
+
+    sendBtn.addEventListener('click', handleSend);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') handleSend(); });
+
+    addMessage("Hi! I'm a basic agent. Ask me anything or type **help** to see what I can do.", 'agent');
+  </script>
+</body>
+</html>
